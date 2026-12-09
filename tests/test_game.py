@@ -14,7 +14,7 @@ from unittest.mock import patch
 class GameTests(unittest.TestCase):
     def test_clear_screen_uses_platform_command(self):
         with patch("builtins.input", return_value=""), patch("utils.os.system") as system:
-            clear_screen()
+            clear_screen(first_run=False)
         command = "cls" if os.name == "nt" else "clear"
         system.assert_called_once_with(command)
 
