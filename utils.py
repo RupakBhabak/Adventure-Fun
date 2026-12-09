@@ -13,7 +13,8 @@ def clamp(value: int, low: int, high: int) -> int:
 
 
 def clear_screen() -> None:
-    """Clear the terminal screen on Windows or Unix-like systems."""
+    """Prompt the user, then clear the terminal screen."""
+    input("Press Any Key to Continue....")
     os.system("cls" if os.name == "nt" else "clear")
 
 
