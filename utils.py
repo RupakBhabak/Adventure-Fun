@@ -12,9 +12,10 @@ def clamp(value: int, low: int, high: int) -> int:
     return max(low, min(high, value))
 
 
-def clear_screen() -> None:
+def clear_screen(first_run: bool) -> None:
     """Prompt the user, then clear the terminal screen."""
-    input("Press Any Key to Continue....")
+    if not first_run:
+        input("Press Any Key to Continue....")
     os.system("cls" if os.name == "nt" else "clear")
 
 

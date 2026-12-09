@@ -10,11 +10,11 @@ from utils import clear_screen, get_choice
 
 
 SAVE_PATH = "saves/savegame.json"
-
+first_run = True
 
 def show_main_menu() -> str:
     """Show the main menu and return the selected action."""
-    clear_screen()
+    clear_screen(first_run=first_run)
     print("\n=== Echoes of Hollow Cave ===")
     print("1. New Game")
     print("2. Load Game")
@@ -24,6 +24,7 @@ def show_main_menu() -> str:
 
 def main() -> None:
     """Run the main-menu loop and start or load games."""
+    global first_run
     parser = argparse.ArgumentParser(description="A text-based cave adventure")
     parser.add_argument("--seed", type=int, help="Seed the random number generator")
     args = parser.parse_args()
@@ -49,6 +50,8 @@ def main() -> None:
             else:
                 print("Goodbye!")
                 return
+            if first_run:
+                first_run = False
     except KeyboardInterrupt:
         print("\nGoodbye!")
     except EOFError:
