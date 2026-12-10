@@ -3,8 +3,8 @@
 import random
 
 from scenes import SCENES
-from storage import VALID_ITEMS, save_game
-from utils import MAX_ITEMS, MAX_HP, clamp, get_choice, get_yes_no, print_status, summarize_run
+from storage import save_game
+from utils import MAX_ITEMS, MAX_HP, MAX_STRENGTH, VALID_ITEMS, clamp, get_choice, get_yes_no, print_status, summarize_run
 
 
 def new_game_state() -> dict:
@@ -14,6 +14,7 @@ def new_game_state() -> dict:
         "hp": 100,
         "strength": 3,
         "inventory": [],
+        "collected_items": [],
         "moves": 0,
         "rolls": [],
     }
@@ -28,9 +29,11 @@ def add_item(state: dict, item: str) -> bool:
         print(f"You already have {item}.")
         return False
     if len(state["inventory"]) >= MAX_ITEMS:
-        print("Your bag is full (3/3). You leave the item behind.")
+        print(f"Your bag is full ({MAX_ITEMS}/{MAX_ITEMS}). You leave the item behind.")
         return False
     state["inventory"].append(item)
+    if item not in state.setdefault("collected_items", []):
+        state["collected_items"].append(item)
     print(f"You obtained: {item}")
     return True
 
@@ -61,7 +64,7 @@ def apply_choice(state: dict, choice: dict) -> str:
         state["hp"] = clamp(state["hp"] + choice["hp"], 0, MAX_HP)
         print(f"HP change: {choice['hp']:+d}")
     if "strength" in choice:
-        state["strength"] += choice["strength"]
+        state["strength"] = clamp(state["strength"] + choice["strength"], 0, MAX_STRENGTH)
         print(f"Strength change: {choice['strength']:+d}")
     if "gives_item" in choice:
         add_item(state, choice["gives_item"])
@@ -86,28 +89,35 @@ def play(state: dict, save_path: str = "saves/savegame.json") -> None:
         print(f"\n{scene['text']}")
         print_status(state)
 
-        choices = available_choices(state, scene)
-        print("\nChoose an action:")
-        for index, choice in enumerate(choices, start=1):
-            print(f"{index}. {choice['label']}")
-        print("s. Save")
-        print("i. Inventory")
-        print("q. Back to main menu")
-
-        valid = [str(index) for index in range(1, len(choices) + 1)]
-        valid.extend(["s", "i", "q"])
         while True:
+            choices = available_choices(state, scene)
+            print("\nChoose an action:")
+            for index, choice in enumerate(choices, start=1):
+                print(f"{index}. {choice['label']}")
+            print("s. Save")
+            print("i. Inventory")
+            print("q. Back to main menu")
+
+            valid = [str(index) for index in range(1, len(choices) + 1)]
+            valid.extend(["s", "i", "q"])
             action = get_choice(">", valid)
             if action == "i":
                 bag = ", ".join(state["inventory"]) if state["inventory"] else "empty"
                 print(f"Inventory: {bag}")
+                if "rations" in state["inventory"] and state["hp"] < MAX_HP:
+                    if get_yes_no("Use rations to restore 20 HP?"):
+                        state["inventory"].remove("rations")
+                        state["hp"] = clamp(state["hp"] + 20, 0, MAX_HP)
+                        print("You eat the rations and restore 20 HP.")
                 continue
             if action == "s":
                 save_game(state, save_path)
                 continue
             if action == "q":
                 if get_yes_no("Save before returning to the main menu?"):
-                    save_game(state, save_path)
+                    saved = save_game(state, save_path)
+                    if not saved:
+                        print("Returning without a saved backup.")
                 print("Returning to main menu.")
                 return
             break
