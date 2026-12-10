@@ -5,6 +5,8 @@ import os
 
 MAX_ITEMS = 3
 MAX_HP = 100
+MAX_STRENGTH = 10
+VALID_ITEMS = {"torch", "key", "rations"}
 
 
 def clamp(value: int, low: int, high: int) -> int:
@@ -22,22 +24,24 @@ def clear_screen(first_run: bool) -> None:
 def get_choice(prompt: str, valid: list[str]) -> str:
     """Prompt until input exactly matches one of the valid normalized values."""
     while True:
-        try:
-            raw = input(f"{prompt} ").strip().lower()
-        except (KeyboardInterrupt, EOFError):
-            raise
+        raw = input(f"{prompt} ").strip().lower()
         if raw in valid:
             return raw
+        number_choices = [value for value in valid if value.isdigit()]
+        if "s" in valid and "i" in valid and "q" in valid:
+            numbers = [int(value) for value in number_choices]
+            if numbers == list(range(1, len(numbers) + 1)):
+                print(f"Please enter a number between 1 and {len(numbers)} (or s/i/q).")
+            else:
+                print(f"Please enter one of: {', '.join(number_choices)} (or s/i/q).")
+            continue
         print("Please enter a valid choice.")
 
 
 def get_yes_no(prompt: str) -> bool:
     """Prompt until the user enters yes or no."""
     while True:
-        try:
-            answer = input(f"{prompt} (yes/no): ").strip().lower()
-        except (KeyboardInterrupt, EOFError):
-            raise
+        answer = input(f"{prompt} (yes/no): ").strip().lower()
         if answer in ("y", "yes"):
             return True
         if answer in ("n", "no"):
@@ -58,7 +62,8 @@ def summarize_run(state: dict) -> str:
     average = statistics.mean(roll_values) if roll_values else 0.0
     successes = sum(1 for _, success in state["rolls"] if success)
     success_rate = (successes / len(state["rolls"]) * 100) if state["rolls"] else 0.0
-    items = ", ".join(state["inventory"]) if state["inventory"] else "none"
+    collected = state.get("collected_items", state["inventory"])
+    items = ", ".join(collected) if collected else "none"
     return (
         f"\n=== Run Summary ===\n"
         f"Moves made: {state['moves']}\n"
