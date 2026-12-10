@@ -1,5 +1,7 @@
 """Story data and scene-data validation."""
 
+from utils import VALID_ITEMS
+
 SCENES = {
     "start": {
         "text": "You stand at the dark entrance of Hollow Cave. A torch hangs on the wall.",
@@ -68,7 +70,7 @@ SCENES = {
         ],
     },
     "end_coward": {
-        "text": "You leave the cave and admit defeat. Nothing was won. THE END.",
+        "text": "You give up and admit defeat. Nothing was won. THE END.",
         "ending": True,
     },
     "end_treasure": {
@@ -90,6 +92,12 @@ def validate_scenes(scenes: dict) -> None:
     """Validate the story graph and raise ValueError for broken scenes."""
     if not isinstance(scenes, dict) or not scenes:
         raise ValueError("SCENES is empty or is not a dictionary")
+    if "start" not in scenes:
+        raise ValueError("SCENES is missing the 'start' scene")
+    if "end_death" not in scenes:
+        raise ValueError("SCENES is missing the 'end_death' scene")
+    if not scenes["end_death"].get("ending", False):
+        raise ValueError("The 'end_death' scene must be an ending")
 
     for scene_id, scene in scenes.items():
         if not isinstance(scene_id, str) or not isinstance(scene, dict):
@@ -110,8 +118,27 @@ def validate_scenes(scenes: dict) -> None:
             if not isinstance(choice, dict) or not isinstance(choice.get("label"), str):
                 raise ValueError(f"Scene '{scene_id}' has a choice without a valid label")
 
+            if "next" in choice and "check" in choice:
+                raise ValueError(f"Scene '{scene_id}' choice cannot have both 'next' and 'check'")
+            if "next" not in choice and "check" not in choice:
+                raise ValueError(f"Scene '{scene_id}' choice has no destination")
+
+            for key in ("hp", "strength"):
+                if key in choice and (
+                    not isinstance(choice[key], int) or isinstance(choice[key], bool)
+                ):
+                    raise ValueError(f"Scene '{scene_id}' choice has invalid '{key}'")
+            if "gives_item" in choice:
+                if not isinstance(choice["gives_item"], str) or choice["gives_item"] not in VALID_ITEMS:
+                    raise ValueError(f"Scene '{scene_id}' gives an unknown item")
+            if "requires_item" in choice:
+                if not isinstance(choice["requires_item"], str) or choice["requires_item"] not in VALID_ITEMS:
+                    raise ValueError(f"Scene '{scene_id}' requires an unknown item")
+
             targets = []
             if "next" in choice:
+                if not isinstance(choice["next"], str):
+                    raise ValueError(f"Scene '{scene_id}' has an invalid next scene")
                 targets.append(choice["next"])
             check = choice.get("check")
             if check is not None:
@@ -120,11 +147,18 @@ def validate_scenes(scenes: dict) -> None:
                 for key in ("on_success", "on_fail"):
                     if key not in check:
                         raise ValueError(f"Scene '{scene_id}' check is missing '{key}'")
+                    if not isinstance(check[key], str):
+                        raise ValueError(f"Scene '{scene_id}' check has an invalid '{key}'")
                     targets.append(check[key])
                 difficulty = check.get("difficulty")
                 if not isinstance(difficulty, int) or isinstance(difficulty, bool):
                     raise ValueError(f"Scene '{scene_id}' has an invalid difficulty")
+                fail_hp = check.get("fail_hp", 0)
+                if not isinstance(fail_hp, int) or isinstance(fail_hp, bool):
+                    raise ValueError(f"Scene '{scene_id}' check has invalid 'fail_hp'")
 
             for target in targets:
                 if target not in scenes:
                     raise ValueError(f"Scene '{scene_id}' points to missing scene '{target}'")
+        if not ending and not any("requires_item" not in choice for choice in choices):
+            raise ValueError(f"Scene '{scene_id}' has no ungated choice")
