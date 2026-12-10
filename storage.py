@@ -2,12 +2,10 @@
 
 import json
 import os
+from copy import deepcopy
 
 from scenes import SCENES
-from utils import MAX_ITEMS, MAX_HP, clamp
-
-
-VALID_ITEMS = {"torch", "key", "rations"}
+from utils import MAX_ITEMS, MAX_HP, MAX_STRENGTH, VALID_ITEMS, clamp
 
 
 def validate_state(data: dict) -> dict:
@@ -58,11 +56,31 @@ def validate_state(data: dict) -> dict:
             raise ValueError("Roll records must contain a die result and boolean success")
         cleaned_rolls.append((roll[0], roll[1]))
 
+    cleaned_hp = clamp(data["hp"], 0, MAX_HP)
+    scene = data["scene"]
+    if "end_death" not in SCENES or not SCENES["end_death"].get("ending", False):
+        raise ValueError("Save data references a missing or invalid death ending")
+    if cleaned_hp == 0 and not SCENES[scene].get("ending", False):
+        scene = "end_death"
+
+    collected_items = data.get("collected_items")
+    if collected_items is None:
+        collected_items = cleaned_inventory
+    elif not isinstance(collected_items, list):
+        raise ValueError("Collected items must be a list")
+    else:
+        cleaned_collected = []
+        for item in collected_items:
+            if isinstance(item, str) and item in VALID_ITEMS and item not in cleaned_collected:
+                cleaned_collected.append(item)
+        collected_items = cleaned_collected
+
     return {
-        "scene": data["scene"],
-        "hp": clamp(data["hp"], 0, MAX_HP),
-        "strength": clamp(data["strength"], 0, 10),
+        "scene": scene,
+        "hp": cleaned_hp,
+        "strength": clamp(data["strength"], 0, MAX_STRENGTH),
         "inventory": cleaned_inventory,
+        "collected_items": collected_items,
         "moves": data["moves"],
         "rolls": cleaned_rolls,
         "version": 1,
@@ -71,20 +89,24 @@ def validate_state(data: dict) -> dict:
 
 def save_game(state: dict, path: str = "saves/savegame.json") -> bool:
     """Atomically save game state, returning True on success."""
-    directory = os.path.dirname(path)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-
-    payload = dict(state)
+    payload = deepcopy(state)
     payload["version"] = 1
     temporary = path + ".tmp"
     try:
+        directory = os.path.dirname(path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
         with open(temporary, "w", encoding="utf-8") as handle:
             json.dump(payload, handle, indent=2)
         os.replace(temporary, path)
         print("Game saved.")
         return True
     except OSError as exc:
+        try:
+            if os.path.exists(temporary):
+                os.remove(temporary)
+        except OSError:
+            pass
         print(f"Could not save: {exc}. Your progress is NOT saved.")
         return False
 
@@ -98,4 +120,6 @@ def load_game(path: str = "saves/savegame.json") -> dict:
             data = json.load(handle)
     except json.JSONDecodeError as exc:
         raise ValueError("Save file is damaged and cannot be read") from exc
+    except OSError as exc:
+        raise ValueError("Save file could not be read") from exc
     return validate_state(data)
