@@ -70,6 +70,32 @@ class GameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_state(data)
 
+    def test_validate_state_rejects_unhashable_inventory_value(self):
+        data = {
+            "version": 1,
+            "scene": "start",
+            "hp": 100,
+            "strength": 3,
+            "inventory": [[]],
+            "moves": 0,
+            "rolls": [],
+        }
+        cleaned = validate_state(data)
+        self.assertEqual(cleaned["inventory"], [])
+
+    def test_validate_state_rejects_invalid_roll_result(self):
+        data = {
+            "version": 1,
+            "scene": "start",
+            "hp": 100,
+            "strength": 3,
+            "inventory": [],
+            "moves": 0,
+            "rolls": [(7, True)],
+        }
+        with self.assertRaises(ValueError):
+            validate_state(data)
+
     def test_validate_state_clamps_hp_and_cleans_inventory(self):
         data = {
             "version": 1,

@@ -39,7 +39,7 @@ def validate_state(data: dict) -> dict:
 
     cleaned_inventory = []
     for item in data["inventory"]:
-        if item in VALID_ITEMS and item not in cleaned_inventory:
+        if isinstance(item, str) and item in VALID_ITEMS and item not in cleaned_inventory:
             cleaned_inventory.append(item)
             if len(cleaned_inventory) == MAX_ITEMS:
                 break
@@ -51,6 +51,8 @@ def validate_state(data: dict) -> dict:
             or len(roll) != 2
             or not isinstance(roll[0], int)
             or isinstance(roll[0], bool)
+            or roll[0] < 1
+            or roll[0] > 6
             or not isinstance(roll[1], bool)
         ):
             raise ValueError("Roll records must contain a die result and boolean success")
